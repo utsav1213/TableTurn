@@ -1,0 +1,21 @@
+databases:
+  - name: tableturn-postgres
+    databaseName: tableturn
+    plan: free
+
+services:
+  - type: web
+    name: tableturn-api-staging
+    runtime: node
+    rootDir: api
+    plan: free
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tableturn-postgres
+          property: connectionString
