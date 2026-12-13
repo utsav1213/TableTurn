@@ -21,3 +21,9 @@ npm-debug.log*
 # Generated Prisma client
 api/generated/
 api/src/generated/
+
+# Local AI/tool metadata
+api/.agents/
+api/.claude/
+api/.windsurf/
+api/skills-lock.json
