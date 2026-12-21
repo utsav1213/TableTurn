@@ -16,4 +16,129 @@ model Organization {
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Relations
+  outlets   Outlet[]
+  brands    Brand[]
+  stations  Station[]
+  basePreps BasePreparation[]
+  menuItems MenuItem[]
+}
+
+model Outlet {
+  id             String   @id @default(uuid())
+  name           String
+  location       String?
+  organizationId String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  menuItemOutlets MenuItemOutlet[]
+
+  @@index([organizationId])
+}
+
+model Brand {
+  id             String   @id @default(uuid())
+  name           String
+  code           String   @unique // e.g., "BO" for Bowlful, "WR" for WrapStreet, "DE" for Desi Dabba
+  color          String?  // Brand color for packing screen
+  organizationId String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  menuItems    MenuItem[]
+
+  @@index([organizationId])
+}
+
+model Station {
+  id             String   @id @default(uuid())
+  name           String   // e.g., "Curry station", "Wok station", "Grill", "Fry"
+  normalizedName String   // Normalized version for matching (e.g., "CURRY")
+  organizationId String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  basePreps     BasePreparation[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId])
+}
+
+model BasePreparation {
+  id           String   @id @default(uuid())
+  name         String   // e.g., "Butter chicken gravy", "Rajma"
+  stationId    String
+  batchSize    String?  // e.g., "5kg", "20 portions"
+  holdingTime  String?  // e.g., "6 hrs", "1 day"
+  owner        String?  // Chef responsible
+  isVeg        Boolean  @default(true)
+  organizationId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  station      Station      @relation(fields: [stationId], references: [id])
+  menuItems    MenuItem[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+  @@index([stationId])
+}
+
+model MenuItem {
+  id             String   @id @default(uuid())
+  sku            String   @unique // e.g., "BO105", "WR124"
+  name           String   // e.g., "Chicken Biryani Bowl"
+  brandId        String
+  basePrepId     String   // Primary base preparation
+  priceOwnSite   Int      // Price in paise/cents
+  priceApps      Int?     // Price on delivery apps in paise/cents
+  prepTime       Int      // Prep time in minutes
+  packaging      String?  // Packaging code
+  isVeg          Boolean
+  isLive         Boolean  @default(false) // Whether dish is currently available
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  brand        Brand           @relation(fields: [brandId], references: [id])
+  basePrep     BasePreparation @relation(fields: [basePrepId], references: [id])
+  outlets      MenuItemOutlet[]
+
+  @@index([organizationId])
+  @@index([brandId])
+  @@index([basePrepId])
+  @@index([isLive])
+}
+
+// Junction table for menu items available at specific outlets with outlet-specific pricing
+model MenuItemOutlet {
+  id         String   @id @default(uuid())
+  menuItemId String
+  outletId   String
+  price      Int?     // Outlet-specific price override in paise/cents (if null, use MenuItem.priceOwnSite)
+  isAvailable Boolean @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  outlet   Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+
+  @@unique([menuItemId, outletId])
+  @@index([outletId])
 }

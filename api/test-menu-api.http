@@ -1,0 +1,102 @@
+### Get all menu items
+GET http://localhost:3000/api/v1/menu/items?organizationId=bowlful-org-id
+
+###
+
+### Get menu item by SKU
+GET http://localhost:3000/api/v1/menu/items/BO105
+
+###
+
+### Get all brands
+GET http://localhost:3000/api/v1/menu/brands?organizationId=bowlful-org-id
+
+###
+
+### Get all stations
+GET http://localhost:3000/api/v1/menu/stations?organizationId=bowlful-org-id
+
+###
+
+### Get all base preparations
+GET http://localhost:3000/api/v1/menu/base-preps?organizationId=bowlful-org-id
+
+###
+
+### Get menu for HSR outlet
+GET http://localhost:3000/api/v1/menu/outlets/hsr-outlet-id/menu
+
+###
+
+### Get menu for Whitefield outlet
+GET http://localhost:3000/api/v1/menu/outlets/whitefield-outlet-id/menu
+
+###
+
+### Create a new menu item
+POST http://localhost:3000/api/v1/menu/items
+Content-Type: application/json
+
+{
+  "sku": "BO102",
+  "name": "Paneer Makhani Rice Bowl",
+  "brandCode": "BO",
+  "basePrepName": "Makhani gravy",
+  "priceOwnSite": 229,
+  "priceApps": 239,
+  "prepTime": 12,
+  "packaging": "BWL750",
+  "isVeg": true,
+  "isLive": true,
+  "organizationId": "bowlful-org-id"
+}
+
+###
+
+### Assign menu item to outlet with custom price
+POST http://localhost:3000/api/v1/menu/items/{{menuItemId}}/outlets/hsr-outlet-id
+Content-Type: application/json
+
+{
+  "price": 250
+}
+
+###
+
+### Create a new brand
+POST http://localhost:3000/api/v1/menu/brands
+Content-Type: application/json
+
+{
+  "name": "Test Brand",
+  "code": "TB",
+  "color": "#FF5733",
+  "organizationId": "bowlful-org-id"
+}
+
+###
+
+### Create a new station
+POST http://localhost:3000/api/v1/menu/stations
+Content-Type: application/json
+
+{
+  "name": "Test Station",
+  "organizationId": "bowlful-org-id"
+}
+
+###
+
+### Create a new base preparation
+POST http://localhost:3000/api/v1/menu/base-preps
+Content-Type: application/json
+
+{
+  "name": "Test Base Prep",
+  "stationName": "Curry station",
+  "batchSize": "5kg",
+  "holdingTime": "6 hours",
+  "owner": "Test Chef",
+  "isVeg": true,
+  "organizationId": "bowlful-org-id"
+}

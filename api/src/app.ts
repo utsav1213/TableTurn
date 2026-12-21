@@ -1,5 +1,6 @@
 import express from "express";
 import { prisma } from "./lib/prisma";
+import { menuRoutes } from "./modules/menu";
 import "dotenv/config";
 const app = express();
 
@@ -10,6 +11,9 @@ app.get("/", (_req, res) => {
     message: "Welcome to TableTurn API",
   });
 });
+
+// API v1 routes
+app.use("/api/v1/menu", menuRoutes);
 
 
 
