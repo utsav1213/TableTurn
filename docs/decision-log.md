@@ -16,3 +16,16 @@ Source: Ms. Ananya Rao's replies on the design document, all received on 19 Dece
 | D-010 | 19 December 2026 | The client accepts the design document as a PDF. | Agreed | Closed |
 
 Review D-005 and D-006 when the loading trial is agreed. Change their type to "Rule", or replace them with the client's final answer.
+
+
+## Updates — 20–21 December 2026
+
+| ID | Date | Decision | Type | Status |
+|---|---|---|---|---|
+| D-011 | 20 Dec 2026 | Design v1.2 summary approved for the first slice only; file accessibility remained unverified by client. The thali-base report must precede any live menu load. D-005 and D-006 remain assumptions. | Written approval | First-slice gate remains active |
+| D-012 | 21 Dec 2026 | Combo offers are excluded from launch; brand pages stay limited to name, colour and logo. Assess combos as a separate later-release change request, including effort and risk. | Written scope decision | Deferred; estimate pending |
+| D-013 | 21 Dec 2026 | The proposed fourth-brand nutrition/variant change is deferred from the January launch. Protect first-slice and January acceptance checks. | Written scope decision | Deferred; no implementation authorised |
+| D-014 | 21 Dec 2026 | No work beyond the first slice starts without written client approval. | Approval gate | Active |
+| D-015 | 21 Dec 2026 | Calories and protein may only be sourced from verified kitchen-supplied figures; do not invent values. | Data quality rule | Required for any later release |
+
+Source: written client approvals and scope decisions in the LogicVeda project Client tab, 20–21 December 2026. The deferred requests are not acceptance criteria for the current release. See also the historical clarification register in `DECISION_LOG.md`; these dated decisions supersede conflicting older entries.
