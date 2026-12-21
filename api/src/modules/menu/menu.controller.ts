@@ -42,6 +42,12 @@ export const getMenuItemBySku = async (req: Request, res: Response) => {
   try {
     const { sku } = req.params;
 
+    if (typeof sku !== 'string') {
+      return res.status(400).json({
+        error: 'Invalid SKU parameter',
+      });
+    }
+
     const item = await menuService.getMenuItemBySku(sku);
 
     if (!item) {
@@ -92,6 +98,12 @@ export const getOutletMenu = async (req: Request, res: Response) => {
   try {
     const { outletId } = req.params;
 
+    if (typeof outletId !== 'string') {
+      return res.status(400).json({
+        error: 'Invalid outlet ID parameter',
+      });
+    }
+
     const menu = await menuService.getOutletMenu(outletId);
 
     return res.json({
@@ -115,6 +127,13 @@ export const getOutletMenu = async (req: Request, res: Response) => {
 export const assignMenuItemToOutlet = async (req: Request, res: Response) => {
   try {
     const { menuItemId, outletId } = req.params;
+
+    if (typeof menuItemId !== 'string' || typeof outletId !== 'string') {
+      return res.status(400).json({
+        error: 'Invalid menu item ID or outlet ID parameter',
+      });
+    }
+
     const { price } = req.body;
 
     const assignment = await menuService.assignMenuItemToOutlet(
