@@ -709,22 +709,7 @@ export class MenuService {
           },
         },
       },
-      include: {
-        menuItem: {
-          include: {
-            brand: true,
-            packaging: true,
-            dishBases: {
-              include: {
-                basePrep: {
-                  include: { station: true },
-                },
-              },
-              orderBy: { basePrep: { name: 'asc' } },
-            },
-          },
-        },
-      },
+      include: { menuItem: { include: { brand: true } } },
       orderBy: [{ menuItem: { brand: { name: 'asc' } } }, { menuItem: { name: 'asc' } }],
     });
 
@@ -734,37 +719,20 @@ export class MenuService {
       ? menuItemOutlets.filter((mio) => mio.menuItem.brandId === brandIdFilter)
       : menuItemOutlets;
 
-    return filtered.map((mio) => ({
-      id: mio.menuItem.id,
-      sku: mio.menuItem.sku,
-      name: mio.menuItem.name,
+    // Guests see only this: no app prices, bases or packaging (API_CONTRACT.md 4.3)
+    return filtered.map(({ menuItem, price }) => ({
+      id: menuItem.id,
+      sku: menuItem.sku,
+      name: menuItem.name,
       brand: {
-        id: mio.menuItem.brand.id,
-        name: mio.menuItem.brand.name,
-        code: mio.menuItem.brand.code,
-        color: mio.menuItem.brand.color,
+        id: menuItem.brand.id,
+        name: menuItem.brand.name,
+        code: menuItem.brand.code,
+        color: menuItem.brand.color,
       },
-      basePreps: mio.menuItem.dishBases.map((db) => ({
-        id: db.basePrep.id,
-        name: db.basePrep.name,
-        isVeg: db.basePrep.isVeg,
-        station: {
-          id: db.basePrep.station.id,
-          name: db.basePrep.station.name,
-          normalizedName: db.basePrep.station.normalizedName,
-        },
-      })),
-      price: mio.price ?? mio.menuItem.priceOwnSite,
-      priceApps: mio.menuItem.priceApps,
-      prepTime: mio.menuItem.prepTime,
-      packaging: mio.menuItem.packaging
-        ? {
-            id: mio.menuItem.packaging.id,
-            code: mio.menuItem.packaging.code,
-            name: mio.menuItem.packaging.name,
-          }
-        : null,
-      isVeg: mio.menuItem.isVeg,
+      price: price ?? menuItem.priceOwnSite,
+      prepMinutes: menuItem.prepTime,
+      isVeg: menuItem.isVeg,
     }));
   }
 

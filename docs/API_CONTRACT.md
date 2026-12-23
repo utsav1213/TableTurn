@@ -34,7 +34,7 @@ GET /orders/{id}          →     returns new status
 |---|---|---|---|
 | 4.1 | `POST /auth/login` | No | To build, **owner not decided** |
 | 4.2 | `POST /auth/refresh`, `POST /auth/logout` | Refresh cookie | To build, **owner not decided** |
-| 4.3 | `GET /outlets/{id}/menu` | No | Draft code on `feature/menu-loading`; must be changed to match this file |
+| 4.3 | `GET /outlets/{id}/menu` | No | **Built and tested**, not yet merged |
 | 4.4 | `POST /orders` | No, for website orders | **Built and tested**, not yet merged |
 | 4.5 | `GET /orders/{id}` | Staff token or order token | **Built and tested**, not yet merged |
 | 4.6 | `GET /kitchen/tickets?station=` | Staff | **Built and tested**, not yet merged |

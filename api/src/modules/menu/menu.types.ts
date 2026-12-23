@@ -77,6 +77,7 @@ export interface MenuItemResponse {
   }[];
 }
 
+// What guests see. Keep in step with API_CONTRACT.md 4.3
 export interface OutletMenuItemResponse {
   id: string;
   sku: string;
@@ -87,14 +88,7 @@ export interface OutletMenuItemResponse {
     code: string;
     color: string | null;
   };
-  basePreps: BasePrepSummaryResponse[];
   price: number; // Effective price in integer paise
-  priceApps: number | null; // Integer paise
-  prepTime: number; // Minutes
-  packaging: {
-    id: string;
-    code: string;
-    name: string;
-  } | null;
+  prepMinutes: number;
   isVeg: boolean;
 }

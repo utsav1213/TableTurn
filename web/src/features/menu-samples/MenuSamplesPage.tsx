@@ -4,7 +4,7 @@ import './menu-samples.css'
 
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`
 
-export function MenuSamplesPage() {
+export default function MenuSamplesPage() {
   const [token, setToken] = useState('')
   const [items, setItems] = useState<SampleItem[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)

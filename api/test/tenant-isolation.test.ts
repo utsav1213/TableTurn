@@ -372,6 +372,8 @@ describe('tenant isolation, business rules, and Annexure A endpoints', () => {
       guestJson.data.map((d) => d.sku).sort(),
       ['BO101', 'BO111']
     );
+    // Guests never receive app prices, bases or packaging
+    assert.deepEqual(Object.keys(guestJson.data[0]).sort(), ['brand', 'id', 'isVeg', 'name', 'prepMinutes', 'price', 'sku']);
 
     const unknownOutletRes = await fetch(`${baseUrl}/api/v1/outlets/nonexistent-id/menu`);
     assert.equal(unknownOutletRes.status, 404);
