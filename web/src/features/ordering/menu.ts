@@ -15,9 +15,9 @@ export function parseOutletMenu(value: unknown, brandCode: string): MenuItem[] {
   for (const row of value.data) {
     if (!object(row) || !object(row.brand) ||
       typeof row.id !== 'string' || !row.id.trim() || typeof row.name !== 'string' ||
-      typeof row.sku !== 'string' || typeof row.brand.id !== 'string' ||
+      typeof row.sku !== 'string' || typeof row.brand.id !== 'string' || !row.brand.id.trim() ||
       typeof row.brand.name !== 'string' || typeof row.brand.code !== 'string' ||
-      typeof row.price !== 'number' || !Number.isFinite(row.price) || row.price < 0 ||
+      typeof row.price !== 'number' || !Number.isSafeInteger(row.price) || row.price < 0 ||
       typeof row.isVeg !== 'boolean') throw new Error('Invalid menu item')
     if (row.brand.code !== brandCode) continue
     if (ids.has(row.id)) throw new Error('Duplicate menu item')
@@ -27,10 +27,10 @@ export function parseOutletMenu(value: unknown, brandCode: string): MenuItem[] {
   }
   return items
 }
-export function outletMenuUrl(base: string, outletId: string): string {
-  return base.replace(/\/+$/, '') + '/menu/outlets/' + encodeURIComponent(outletId) + '/menu'
+export function outletMenuUrl(base: string, outletId: string, brand = 'BO'): string {
+  return base.replace(/\/+$/, '') + '/outlets/' + encodeURIComponent(outletId) + '/menu?brand=' + encodeURIComponent(brand)
 }
 export const demoMenu: MenuItem[] = [
-  { id: 'demo-1', name: 'Sample vegetable bowl', sku: 'DEMO-1', brand: { id: 'demo', name: 'Bowlful', code: 'BO' }, price: 199, isVeg: true },
-  { id: 'demo-2', name: 'Sample curry bowl', sku: 'DEMO-2', brand: { id: 'demo', name: 'Bowlful', code: 'BO' }, price: 249, isVeg: false },
+  { id: 'demo-1', name: 'Sample vegetable bowl', sku: 'DEMO-1', brand: { id: 'demo', name: 'Bowlful', code: 'BO' }, price: 19900, isVeg: true },
+  { id: 'demo-2', name: 'Sample curry bowl', sku: 'DEMO-2', brand: { id: 'demo', name: 'Bowlful', code: 'BO' }, price: 24900, isVeg: false },
 ]
