@@ -1,16 +1,21 @@
 import { Router } from 'express';
 import {
-  getMenuItems,
-  getMenuItemBySku,
-  createMenuItem,
-  getOutletMenu,
   assignMenuItemToOutlet,
-  getBrands,
+  createBasePrep,
   createBrand,
-  getStations,
+  createMenuItem,
+  createPackaging,
   createStation,
   getBasePreps,
-  createBasePrep,
+  getBrands,
+  getMenuItemBySku,
+  getMenuItems,
+  getPackaging,
+  getStations,
+  setMenuItemLive,
+  setOutletBaseSoldOut,
+  setOutletBrandStopped,
+  updateBasePrepVeg,
 } from './menu.controller';
 
 const router = Router();
@@ -19,21 +24,26 @@ const router = Router();
 router.get('/items', getMenuItems);
 router.get('/items/:sku', getMenuItemBySku);
 router.post('/items', createMenuItem);
+router.patch('/items/:menuItemId/live', setMenuItemLive);
+router.post('/items/:menuItemId/outlets/:outletId', assignMenuItemToOutlet);
 
-// Brands
+// Brands & per-kitchen stop-for-day (R2)
 router.get('/brands', getBrands);
 router.post('/brands', createBrand);
+router.post('/outlets/:outletId/brands/:brandId/stop', setOutletBrandStopped);
 
-// Stations
+// Packaging (R4, R17)
+router.get('/packaging', getPackaging);
+router.post('/packaging', createPackaging);
+
+// Stations (R5)
 router.get('/stations', getStations);
 router.post('/stations', createStation);
 
-// Base Preparations
+// Base Preparations & per-kitchen sold-out (R5, R6, R21, R22, D-004)
 router.get('/base-preps', getBasePreps);
 router.post('/base-preps', createBasePrep);
-
-// Outlet Menu
-router.get('/outlets/:outletId/menu', getOutletMenu);
-router.post('/items/:menuItemId/outlets/:outletId', assignMenuItemToOutlet);
+router.patch('/base-preps/:basePrepId/veg', updateBasePrepVeg);
+router.post('/outlets/:outletId/base-preps/:basePrepId/sold-out', setOutletBaseSoldOut);
 
 export default router;

@@ -1,59 +1,50 @@
-export interface MenuItemData {
-  sku: string;
-  name: string;
-  brand: string;
-  basePrep: string;
-  station: string;
-  priceOwnSite: number;
-  priceApps?: number;
-  prepTime: number;
-  packaging?: string;
-  vegNv: string;
-  isLive: boolean;
-}
-
-export interface BasePrepData {
-  name: string;
-  station: string;
-  batchSize?: string;
-  holdingTime?: string;
-  owner?: string;
-}
-
 export interface CreateMenuItemDto {
   sku: string;
   name: string;
   brandCode: string;
-  basePrepName: string;
-  priceOwnSite: number;
-  priceApps?: number;
-  prepTime: number;
-  packaging?: string;
+  basePrepNames: string[];
+  priceOwnSite: number; // Integer paise (INR * 100)
+  priceApps?: number | null; // Integer paise (INR * 100)
+  prepTime: number; // Whole minutes (1..120)
+  packagingCode?: string | null;
   isVeg: boolean;
   isLive: boolean;
-  organizationId: string;
 }
 
 export interface CreateBasePrepDto {
   name: string;
   stationName: string;
-  batchSize?: string;
-  holdingTime?: string;
-  owner?: string;
+  batchSize?: string | null;
+  holdingTime?: string | null;
+  owner?: string | null;
   isVeg: boolean;
-  organizationId: string;
 }
 
 export interface CreateBrandDto {
   name: string;
   code: string;
-  color?: string;
-  organizationId: string;
+  color?: string | null;
+}
+
+export interface CreatePackagingDto {
+  brandCode: string;
+  code: string;
+  name: string;
 }
 
 export interface CreateStationDto {
   name: string;
-  organizationId: string;
+}
+
+export interface BasePrepSummaryResponse {
+  id: string;
+  name: string;
+  isVeg: boolean;
+  station: {
+    id: string;
+    name: string;
+    normalizedName: string;
+  };
 }
 
 export interface MenuItemResponse {
@@ -64,25 +55,46 @@ export interface MenuItemResponse {
     id: string;
     name: string;
     code: string;
+    color: string | null;
   };
-  basePrep: {
+  basePreps: BasePrepSummaryResponse[];
+  priceOwnSite: number; // Integer paise
+  priceApps: number | null; // Integer paise
+  prepTime: number; // Minutes
+  packaging: {
     id: string;
+    code: string;
     name: string;
-    station: {
-      id: string;
-      name: string;
-    };
-  };
-  priceOwnSite: number;
-  priceApps?: number;
-  prepTime: number;
-  packaging?: string;
+  } | null;
   isVeg: boolean;
   isLive: boolean;
+  isActive: boolean;
   outlets?: {
     outletId: string;
     outletName: string;
-    price?: number;
+    price: number | null; // Integer paise override
     isAvailable: boolean;
   }[];
+}
+
+export interface OutletMenuItemResponse {
+  id: string;
+  sku: string;
+  name: string;
+  brand: {
+    id: string;
+    name: string;
+    code: string;
+    color: string | null;
+  };
+  basePreps: BasePrepSummaryResponse[];
+  price: number; // Effective price in integer paise
+  priceApps: number | null; // Integer paise
+  prepTime: number; // Minutes
+  packaging: {
+    id: string;
+    code: string;
+    name: string;
+  } | null;
+  isVeg: boolean;
 }

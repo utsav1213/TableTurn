@@ -1,309 +1,295 @@
 import { Request, Response } from 'express';
-import { MenuService } from './menu.service';
 import { prisma } from '../../lib/prisma';
+import { badRequest, mapKnownError, notFound, unauthorized } from './menu.errors';
+import { MenuService } from './menu.service';
+import {
+  assignMenuItemToOutletSchema,
+  createBasePrepSchema,
+  createBrandSchema,
+  createMenuItemSchema,
+  createPackagingSchema,
+  createStationSchema,
+  parseBody,
+  setOutletBaseSoldOutSchema,
+  setOutletBrandStoppedSchema,
+  updateBasePrepVegSchema,
+  updateMenuItemLiveSchema,
+} from './menu.validation';
 
 const menuService = new MenuService(prisma);
 
+function getStringParam(value: string | string[] | undefined, name: string): string {
+  if (typeof value !== 'string' || !value.trim()) {
+    throw badRequest('INVALID_PARAM', `Invalid ${name} parameter`);
+  }
+  return value.trim();
+}
+
 /**
- * GET /api/v1/menu/items
- * Get all menu items for the organization
+ * Resolve organizationId strictly from server-verified auth context (res.locals.auth).
+ * Until src/modules/auth attaches a signed-token context, callers only pass via
+ * x-organization-id header when ALLOW_DEV_TENANT_HEADER="true" is explicitly enabled.
+ * Never reads organizationId from query params or request body.
  */
+function resolveOrganizationId(res: Response, req: Request): string {
+  const authOrgId = (res.locals as { auth?: { organizationId?: string } }).auth?.organizationId;
+  if (typeof authOrgId === 'string' && authOrgId.trim()) {
+    return authOrgId.trim();
+  }
+
+  if (process.env.ALLOW_DEV_TENANT_HEADER === 'true') {
+    const devHeader = req.header('x-organization-id');
+    if (typeof devHeader === 'string' && devHeader.trim()) {
+      return devHeader.trim();
+    }
+  }
+
+  throw unauthorized('Authentication required');
+}
+
+function handleError(res: Response, error: unknown, fallbackMessage: string) {
+  const mapped = mapKnownError(error);
+  if (mapped) {
+    return res.status(mapped.statusCode).json({
+      error: mapped.code,
+      message: mapped.message,
+      ...(mapped.details !== undefined ? { details: mapped.details } : {}),
+    });
+  }
+
+  console.error(fallbackMessage, error);
+  return res.status(500).json({
+    error: 'INTERNAL_ERROR',
+    message: fallbackMessage,
+  });
+}
+
 export const getMenuItems = async (req: Request, res: Response) => {
   try {
-    const organizationId = req.query.organizationId as string;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        error: 'organizationId is required',
-      });
-    }
-
+    const organizationId = resolveOrganizationId(res, req);
     const items = await menuService.getMenuItems(organizationId);
-
-    return res.json({
-      success: true,
-      data: items,
-      count: items.length,
-    });
+    return res.json({ success: true, data: items, count: items.length });
   } catch (error) {
-    console.error('Error fetching menu items:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch menu items',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch menu items');
   }
 };
 
-/**
- * GET /api/v1/menu/items/:sku
- * Get a single menu item by SKU
- */
 export const getMenuItemBySku = async (req: Request, res: Response) => {
   try {
-    const { sku } = req.params;
+    const organizationId = resolveOrganizationId(res, req);
+    const sku = getStringParam(req.params.sku, 'sku');
+    const brandCode = typeof req.query.brand === 'string' ? req.query.brand : undefined;
 
-    if (typeof sku !== 'string') {
-      return res.status(400).json({
-        error: 'Invalid SKU parameter',
-      });
-    }
-
-    const item = await menuService.getMenuItemBySku(sku);
-
+    const item = await menuService.getMenuItemBySku(organizationId, sku, brandCode);
     if (!item) {
-      return res.status(404).json({
-        error: 'Menu item not found',
-      });
+      throw notFound('Menu item not found');
     }
 
-    return res.json({
-      success: true,
-      data: item,
-    });
+    return res.json({ success: true, data: item });
   } catch (error) {
-    console.error('Error fetching menu item:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch menu item',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch menu item');
   }
 };
 
-/**
- * POST /api/v1/menu/items
- * Create a new menu item
- */
 export const createMenuItem = async (req: Request, res: Response) => {
   try {
-    const item = await menuService.createMenuItem(req.body);
-
-    return res.status(201).json({
-      success: true,
-      data: item,
-    });
+    const organizationId = resolveOrganizationId(res, req);
+    const dto = parseBody(createMenuItemSchema, req.body);
+    const item = await menuService.createMenuItem(organizationId, dto);
+    return res.status(201).json({ success: true, data: item });
   } catch (error) {
-    console.error('Error creating menu item:', error);
-    return res.status(500).json({
-      error: 'Failed to create menu item',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to create menu item');
+  }
+};
+
+export const setMenuItemLive = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const menuItemId = getStringParam(req.params.menuItemId, 'menuItemId');
+    const dto = parseBody(updateMenuItemLiveSchema, req.body);
+    const item = await menuService.setMenuItemLive(organizationId, menuItemId, dto.isLive);
+    return res.json({ success: true, data: item });
+  } catch (error) {
+    return handleError(res, error, 'Failed to update menu item status');
   }
 };
 
 /**
- * GET /api/v1/outlets/:outletId/menu
- * Get menu for a specific outlet
+ * GET /api/v1/outlets/:outletId/menu (Annexure A.3 — public guest or authenticated staff view)
  */
 export const getOutletMenu = async (req: Request, res: Response) => {
   try {
-    const { outletId } = req.params;
+    const outletId = getStringParam(req.params.outletId, 'outletId');
+    const brandFilter = typeof req.query.brand === 'string' && req.query.brand.trim()
+      ? req.query.brand.trim()
+      : undefined;
+    const authOrganizationId = (res.locals as { auth?: { organizationId?: string } }).auth?.organizationId;
 
-    if (typeof outletId !== 'string') {
-      return res.status(400).json({
-        error: 'Invalid outlet ID parameter',
-      });
-    }
-
-    const menu = await menuService.getOutletMenu(outletId);
-
-    return res.json({
-      success: true,
-      data: menu,
-      count: menu.length,
+    const menu = await menuService.getOutletMenu(outletId, {
+      brandFilter,
+      authOrganizationId,
     });
+
+    return res.json({ success: true, data: menu, count: menu.length });
   } catch (error) {
-    console.error('Error fetching outlet menu:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch outlet menu',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch outlet menu');
   }
 };
 
-/**
- * POST /api/v1/menu/items/:menuItemId/outlets/:outletId
- * Assign menu item to outlet
- */
 export const assignMenuItemToOutlet = async (req: Request, res: Response) => {
   try {
-    const { menuItemId, outletId } = req.params;
-
-    if (typeof menuItemId !== 'string' || typeof outletId !== 'string') {
-      return res.status(400).json({
-        error: 'Invalid menu item ID or outlet ID parameter',
-      });
-    }
-
-    const { price } = req.body;
+    const organizationId = resolveOrganizationId(res, req);
+    const menuItemId = getStringParam(req.params.menuItemId, 'menuItemId');
+    const outletId = getStringParam(req.params.outletId, 'outletId');
+    const dto = parseBody(assignMenuItemToOutletSchema, req.body ?? {});
 
     const assignment = await menuService.assignMenuItemToOutlet(
+      organizationId,
       menuItemId,
       outletId,
-      price
+      dto.price,
+      dto.isAvailable
     );
 
-    return res.status(201).json({
-      success: true,
-      data: assignment,
-    });
+    return res.status(201).json({ success: true, data: assignment });
   } catch (error) {
-    console.error('Error assigning menu item to outlet:', error);
-    return res.status(500).json({
-      error: 'Failed to assign menu item to outlet',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to assign menu item to outlet');
   }
 };
 
-/**
- * GET /api/v1/menu/brands
- * Get all brands for an organization
- */
+export const setOutletBaseSoldOut = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const outletId = getStringParam(req.params.outletId, 'outletId');
+    const basePrepId = getStringParam(req.params.basePrepId, 'basePrepId');
+    const dto = parseBody(setOutletBaseSoldOutSchema, req.body);
+
+    const result = await menuService.setOutletBaseSoldOut(
+      organizationId,
+      outletId,
+      basePrepId,
+      dto.soldOut,
+      dto.changedBy
+    );
+
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    return handleError(res, error, 'Failed to update base sold-out status');
+  }
+};
+
+export const setOutletBrandStopped = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const outletId = getStringParam(req.params.outletId, 'outletId');
+    const brandId = getStringParam(req.params.brandId, 'brandId');
+    const dto = parseBody(setOutletBrandStoppedSchema, req.body);
+
+    const result = await menuService.setOutletBrandStopped(
+      organizationId,
+      outletId,
+      brandId,
+      dto.stoppedForDate
+    );
+
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    return handleError(res, error, 'Failed to update brand operating status');
+  }
+};
+
 export const getBrands = async (req: Request, res: Response) => {
   try {
-    const organizationId = req.query.organizationId as string;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        error: 'organizationId is required',
-      });
-    }
-
+    const organizationId = resolveOrganizationId(res, req);
     const brands = await menuService.getBrands(organizationId);
-
-    return res.json({
-      success: true,
-      data: brands,
-      count: brands.length,
-    });
+    return res.json({ success: true, data: brands, count: brands.length });
   } catch (error) {
-    console.error('Error fetching brands:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch brands',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch brands');
   }
 };
 
-/**
- * POST /api/v1/menu/brands
- * Create a new brand
- */
 export const createBrand = async (req: Request, res: Response) => {
   try {
-    const brand = await menuService.createBrand(req.body);
-
-    return res.status(201).json({
-      success: true,
-      data: brand,
-    });
+    const organizationId = resolveOrganizationId(res, req);
+    const dto = parseBody(createBrandSchema, req.body);
+    const brand = await menuService.createBrand(organizationId, dto);
+    return res.status(201).json({ success: true, data: brand });
   } catch (error) {
-    console.error('Error creating brand:', error);
-    return res.status(500).json({
-      error: 'Failed to create brand',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to create brand');
   }
 };
 
-/**
- * GET /api/v1/menu/stations
- * Get all stations for an organization
- */
+export const getPackaging = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const packaging = await menuService.getPackaging(organizationId);
+    return res.json({ success: true, data: packaging, count: packaging.length });
+  } catch (error) {
+    return handleError(res, error, 'Failed to fetch packaging');
+  }
+};
+
+export const createPackaging = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const dto = parseBody(createPackagingSchema, req.body);
+    const packaging = await menuService.createPackaging(organizationId, dto);
+    return res.status(201).json({ success: true, data: packaging });
+  } catch (error) {
+    return handleError(res, error, 'Failed to create packaging');
+  }
+};
+
 export const getStations = async (req: Request, res: Response) => {
   try {
-    const organizationId = req.query.organizationId as string;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        error: 'organizationId is required',
-      });
-    }
-
+    const organizationId = resolveOrganizationId(res, req);
     const stations = await menuService.getStations(organizationId);
-
-    return res.json({
-      success: true,
-      data: stations,
-      count: stations.length,
-    });
+    return res.json({ success: true, data: stations, count: stations.length });
   } catch (error) {
-    console.error('Error fetching stations:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch stations',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch stations');
   }
 };
 
-/**
- * POST /api/v1/menu/stations
- * Create a new station
- */
 export const createStation = async (req: Request, res: Response) => {
   try {
-    const station = await menuService.createStation(req.body);
-
-    return res.status(201).json({
-      success: true,
-      data: station,
-    });
+    const organizationId = resolveOrganizationId(res, req);
+    const dto = parseBody(createStationSchema, req.body);
+    const station = await menuService.createStation(organizationId, dto);
+    return res.status(201).json({ success: true, data: station });
   } catch (error) {
-    console.error('Error creating station:', error);
-    return res.status(500).json({
-      error: 'Failed to create station',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to create station');
   }
 };
 
-/**
- * GET /api/v1/menu/base-preps
- * Get all base preparations for an organization
- */
 export const getBasePreps = async (req: Request, res: Response) => {
   try {
-    const organizationId = req.query.organizationId as string;
-
-    if (!organizationId) {
-      return res.status(400).json({
-        error: 'organizationId is required',
-      });
-    }
-
+    const organizationId = resolveOrganizationId(res, req);
     const basePreps = await menuService.getBasePreps(organizationId);
-
-    return res.json({
-      success: true,
-      data: basePreps,
-      count: basePreps.length,
-    });
+    return res.json({ success: true, data: basePreps, count: basePreps.length });
   } catch (error) {
-    console.error('Error fetching base preparations:', error);
-    return res.status(500).json({
-      error: 'Failed to fetch base preparations',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to fetch base preparations');
   }
 };
 
-/**
- * POST /api/v1/menu/base-preps
- * Create a new base preparation
- */
 export const createBasePrep = async (req: Request, res: Response) => {
   try {
-    const basePrep = await menuService.createBasePrep(req.body);
-
-    return res.status(201).json({
-      success: true,
-      data: basePrep,
-    });
+    const organizationId = resolveOrganizationId(res, req);
+    const dto = parseBody(createBasePrepSchema, req.body);
+    const basePrep = await menuService.createBasePrep(organizationId, dto);
+    return res.status(201).json({ success: true, data: basePrep });
   } catch (error) {
-    console.error('Error creating base preparation:', error);
-    return res.status(500).json({
-      error: 'Failed to create base preparation',
-      message: error instanceof Error ? error.message : 'Unknown error',
-    });
+    return handleError(res, error, 'Failed to create base preparation');
+  }
+};
+
+export const updateBasePrepVeg = async (req: Request, res: Response) => {
+  try {
+    const organizationId = resolveOrganizationId(res, req);
+    const basePrepId = getStringParam(req.params.basePrepId, 'basePrepId');
+    const dto = parseBody(updateBasePrepVegSchema, req.body);
+    const result = await menuService.updateBasePrepVeg(organizationId, basePrepId, dto.isVeg);
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    return handleError(res, error, 'Failed to update base preparation veg flag');
   }
 };

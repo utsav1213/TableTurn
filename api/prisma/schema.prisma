@@ -1,7 +1,7 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
+// TableTurn Kitchen Management — Prisma Schema
+// Money values are stored as integer paise (INR * 100).
+// Timestamps are stored in UTC (converted to IST for display/day reports).
+// All foreign keys use onDelete: Restrict to enforce BRD §11.6 ("Nothing is deleted").
 
 generator client {
   provider = "prisma-client"
@@ -11,6 +11,7 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
 model Organization {
   id        String   @id @default(uuid())
   name      String
@@ -18,11 +19,17 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   // Relations
-  outlets   Outlet[]
-  brands    Brand[]
-  stations  Station[]
-  basePreps BasePreparation[]
-  menuItems MenuItem[]
+  outlets            Outlet[]
+  brands             Brand[]
+  outletBrands       OutletBrand[]
+  packagings         Packaging[]
+  stations           Station[]
+  basePreps          BasePreparation[]
+  outletBaseStatuses OutletBaseStatus[]
+  menuItems          MenuItem[]
+  dishBases          DishBase[]
+  thaliRules         ThaliRule[]
+  menuItemOutlets    MenuItemOutlet[]
 }
 
 model Outlet {
@@ -35,8 +42,10 @@ model Outlet {
   updatedAt      DateTime @updatedAt
 
   // Relations
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  menuItemOutlets MenuItemOutlet[]
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outletBrands       OutletBrand[]
+  outletBaseStatuses OutletBaseStatus[]
+  menuItemOutlets    MenuItemOutlet[]
 
   @@index([organizationId])
 }
@@ -44,101 +53,213 @@ model Outlet {
 model Brand {
   id             String   @id @default(uuid())
   name           String
-  code           String   @unique // e.g., "BO" for Bowlful, "WR" for WrapStreet, "DE" for Desi Dabba
-  color          String?  // Brand color for packing screen
+  code           String   // SKU prefix per organization, e.g., "BO", "WR", "DE"
+  color          String?  // Brand colour hex for packing screen (R17)
   organizationId String
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   // Relations
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outletBrands OutletBrand[]
+  packagings   Packaging[]
   menuItems    MenuItem[]
 
+  @@unique([organizationId, code])
   @@index([organizationId])
 }
 
+// Per-kitchen brand operating state (R2: a kitchen can stop a brand for the day)
+model OutletBrand {
+  id             String    @id @default(uuid())
+  organizationId String
+  outletId       String
+  brandId        String
+  stoppedForDate DateTime? @db.Date // IST calendar date when brand is stopped; null = active
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  brand        Brand        @relation(fields: [brandId], references: [id], onDelete: Restrict)
+
+  @@unique([outletId, brandId])
+  @@index([organizationId])
+  @@index([outletId, stoppedForDate])
+}
+
+// Standardized packaging catalogue per brand (Design Doc v1.2 §3.2, R4, R17)
+model Packaging {
+  id             String   @id @default(uuid())
+  organizationId String
+  brandId        String
+  code           String   // e.g., "BWL-750", "WS-FOIL", "DD-3CP"
+  name           String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  brand        Brand        @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  menuItems    MenuItem[]
+
+  @@unique([organizationId, brandId, code])
+  @@index([organizationId])
+  @@index([brandId])
+}
+
+// Canonical cooking station per organization (see decision-log.md T-001)
 model Station {
   id             String   @id @default(uuid())
-  name           String   // e.g., "Curry station", "Wok station", "Grill", "Fry"
-  normalizedName String   // Normalized version for matching (e.g., "CURRY")
+  name           String   // Display name, e.g., "Curry station"
+  normalizedName String   // Canonical key: CURRY, WOK, TAWA, BIRYANI, GRILL, FRY, COLD
   organizationId String
   isActive       Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   // Relations
-  organization  Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  basePreps     BasePreparation[]
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  basePreps    BasePreparation[]
 
   @@unique([organizationId, normalizedName])
   @@index([organizationId])
 }
 
+// Shared base preparation — belongs to one station and no brand (R5, D-001)
 model BasePreparation {
-  id           String   @id @default(uuid())
-  name         String   // e.g., "Butter chicken gravy", "Rajma"
-  stationId    String
-  batchSize    String?  // e.g., "5kg", "20 portions"
-  holdingTime  String?  // e.g., "6 hrs", "1 day"
-  owner        String?  // Chef responsible
-  isVeg        Boolean  @default(true)
-  organizationId String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  // Relations
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  station      Station      @relation(fields: [stationId], references: [id])
-  menuItems    MenuItem[]
-
-  @@unique([organizationId, name])
-  @@index([organizationId])
-  @@index([stationId])
-}
-
-model MenuItem {
   id             String   @id @default(uuid())
-  sku            String   @unique // e.g., "BO105", "WR124"
-  name           String   // e.g., "Chicken Biryani Bowl"
-  brandId        String
-  basePrepId     String   // Primary base preparation
-  priceOwnSite   Int      // Price in paise/cents
-  priceApps      Int?     // Price on delivery apps in paise/cents
-  prepTime       Int      // Prep time in minutes
-  packaging      String?  // Packaging code
-  isVeg          Boolean
-  isLive         Boolean  @default(false) // Whether dish is currently available
+  name           String
+  normalizedName String   // Lowercased, whitespace-collapsed match key
+  stationId      String
+  batchSize      String?
+  holdingTime    String?
+  owner          String?
+  isVeg          Boolean  @default(true)
+  isActive       Boolean  @default(true)
   organizationId String
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   // Relations
-  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  brand        Brand           @relation(fields: [brandId], references: [id])
-  basePrep     BasePreparation @relation(fields: [basePrepId], references: [id])
+  organization   Organization       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  station        Station            @relation(fields: [stationId], references: [id], onDelete: Restrict)
+  dishBases      DishBase[]
+  outletStatuses OutletBaseStatus[]
+  thaliRules     ThaliRule[]
+
+  @@unique([organizationId, normalizedName])
+  @@index([organizationId])
+  @@index([stationId])
+}
+
+// Per-kitchen sold-out status for a base preparation (R21, D-004)
+model OutletBaseStatus {
+  id             String   @id @default(uuid())
+  organizationId String
+  outletId       String
+  basePrepId     String
+  soldOut        Boolean  @default(false)
+  changedAt      DateTime @default(now())
+  changedBy      String?
+
+  // Relations
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  outlet       Outlet          @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  basePrep     BasePreparation @relation(fields: [basePrepId], references: [id], onDelete: Restrict)
+
+  @@unique([outletId, basePrepId])
+  @@index([organizationId])
+  @@index([outletId, soldOut])
+  @@index([basePrepId])
+}
+
+model MenuItem {
+  id             String   @id @default(uuid())
+  sku            String   // Unique per (organizationId, brandId, sku)
+  name           String
+  brandId        String
+  priceOwnSite   Int      // Integer paise (INR * 100), GST-inclusive (§11.2)
+  priceApps      Int?     // Integer paise (INR * 100), app-markup-inclusive (§11.2)
+  prepTime       Int      // Whole minutes (1..120)
+  packagingId    String?
+  isVeg          Boolean  // True only if ALL linked BasePreparations are veg (R6, D-002)
+  isLive         Boolean  @default(false) // On-sale flag
+  isActive       Boolean  @default(true)  // Soft-disable flag (§11.6)
+  organizationId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  brand        Brand            @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  packaging    Packaging?       @relation(fields: [packagingId], references: [id], onDelete: Restrict)
+  dishBases    DishBase[]
   outlets      MenuItemOutlet[]
 
+  @@unique([organizationId, brandId, sku])
+  @@index([organizationId, brandId, sku])
   @@index([organizationId])
   @@index([brandId])
-  @@index([basePrepId])
+  @@index([packagingId])
   @@index([isLive])
 }
 
-// Junction table for menu items available at specific outlets with outlet-specific pricing
-model MenuItemOutlet {
-  id         String   @id @default(uuid())
-  menuItemId String
-  outletId   String
-  price      Int?     // Outlet-specific price override in paise/cents (if null, use MenuItem.priceOwnSite)
-  isAvailable Boolean @default(true)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+// Many-to-many join between MenuItem and BasePreparation (R5, D-001, D-003)
+model DishBase {
+  id             String   @id @default(uuid())
+  organizationId String
+  menuItemId     String
+  basePrepId     String
+  createdAt      DateTime @default(now())
 
   // Relations
-  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
-  outlet   Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  menuItem     MenuItem        @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  basePrep     BasePreparation @relation(fields: [basePrepId], references: [id], onDelete: Restrict)
+
+  @@unique([menuItemId, basePrepId])
+  @@index([organizationId])
+  @@index([basePrepId])
+}
+
+// Client-specified real bases for thalis (D-003, Design Doc v1.2 §4.4)
+model ThaliRule {
+  id                  String   @id @default(uuid())
+  organizationId      String
+  thaliName           String
+  normalizedThaliName String
+  basePrepId          String
+  createdAt           DateTime @default(now())
+
+  // Relations
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  basePrep     BasePreparation @relation(fields: [basePrepId], references: [id], onDelete: Restrict)
+
+  @@unique([organizationId, normalizedThaliName, basePrepId])
+  @@index([organizationId])
+}
+
+// Outlet assignment and optional outlet-specific price override (in paise)
+model MenuItemOutlet {
+  id             String   @id @default(uuid())
+  organizationId String
+  menuItemId     String
+  outletId       String
+  price          Int?     // Optional price override in integer paise (falls back to priceOwnSite)
+  isAvailable    Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  menuItem     MenuItem     @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+  outlet       Outlet       @relation(fields: [outletId], references: [id], onDelete: Restrict)
 
   @@unique([menuItemId, outletId])
+  @@index([organizationId])
   @@index([outletId])
 }

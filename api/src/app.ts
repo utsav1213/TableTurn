@@ -1,7 +1,8 @@
-import express from "express";
-import { prisma } from "./lib/prisma";
-import { menuRoutes } from "./modules/menu";
 import "dotenv/config";
+import express, { Request, Response } from "express";
+import { prisma } from "./lib/prisma";
+import { getOutletMenu, menuRoutes } from "./modules/menu";
+
 const app = express();
 
 app.use(express.json());
@@ -12,13 +13,7 @@ app.get("/", (_req, res) => {
   });
 });
 
-// API v1 routes
-app.use("/api/v1/menu", menuRoutes);
-
-
-
-
-app.get("/health", async (_req, res) => {
+async function healthHandler(_req: Request, res: Response) {
   try {
     await prisma.$queryRaw`SELECT 1`;
 
@@ -37,5 +32,16 @@ app.get("/health", async (_req, res) => {
       database: "disconnected",
     });
   }
-});
+}
+
+// Health checks: /health kept for Docker/Render; /api/v1/health required by Annexure A.3
+app.get("/health", healthHandler);
+app.get("/api/v1/health", healthHandler);
+
+// Fixed Annexure A.3 route: guest/cashier outlet menu
+app.get("/api/v1/outlets/:outletId/menu", getOutletMenu);
+
+// Menu management routes
+app.use("/api/v1/menu", menuRoutes);
+
 export default app;
