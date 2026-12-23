@@ -1,0 +1,88 @@
+# Menu API test requests (default API port: 4000)
+# Staff endpoints require auth context; for local testing only, start API with:
+#   ALLOW_DEV_TENANT_HEADER=true npm run dev
+# and pass X-Organization-Id: bowlful-org-id.
+#
+# All prices are integer paise (INR * 100), e.g., 22900 = ₹229.00.
+
+### Health check (Annexure A.3)
+GET http://localhost:4000/api/v1/health
+
+### Guest outlet menu — HSR Layout, all brands (Annexure A.3 — public)
+GET http://localhost:4000/api/v1/outlets/hsr-outlet-id/menu
+
+### Guest outlet menu — HSR Layout, Bowlful only (R8)
+GET http://localhost:4000/api/v1/outlets/hsr-outlet-id/menu?brand=BO
+
+### Guest outlet menu — Whitefield (Annexure A.3 — public)
+GET http://localhost:4000/api/v1/outlets/whitefield-outlet-id/menu
+
+### Get all menu items (staff)
+GET http://localhost:4000/api/v1/menu/items
+X-Organization-Id: bowlful-org-id
+
+### Get menu item by SKU (staff)
+GET http://localhost:4000/api/v1/menu/items/BO105
+X-Organization-Id: bowlful-org-id
+
+### Get all brands (staff)
+GET http://localhost:4000/api/v1/menu/brands
+X-Organization-Id: bowlful-org-id
+
+### Get all packaging codes (staff)
+GET http://localhost:4000/api/v1/menu/packaging
+X-Organization-Id: bowlful-org-id
+
+### Get all stations (staff)
+GET http://localhost:4000/api/v1/menu/stations
+X-Organization-Id: bowlful-org-id
+
+### Get all base preparations (staff)
+GET http://localhost:4000/api/v1/menu/base-preps
+X-Organization-Id: bowlful-org-id
+
+### Create a new menu item (staff — multiple bases supported, prices in paise)
+POST http://localhost:4000/api/v1/menu/items
+Content-Type: application/json
+X-Organization-Id: bowlful-org-id
+
+{
+  "sku": "BO102",
+  "name": "Paneer Makhani Rice Bowl",
+  "brandCode": "BO",
+  "basePrepNames": ["Makhani gravy"],
+  "priceOwnSite": 22900,
+  "priceApps": 23900,
+  "prepTime": 12,
+  "packagingCode": "BWL-750",
+  "isVeg": true,
+  "isLive": true
+}
+
+### Mark a base preparation sold out at HSR only (R21, R22, D-004)
+POST http://localhost:4000/api/v1/menu/outlets/hsr-outlet-id/base-preps/{{basePrepId}}/sold-out
+Content-Type: application/json
+X-Organization-Id: bowlful-org-id
+
+{
+  "soldOut": true
+}
+
+### Stop a brand for today at HSR only (R2)
+POST http://localhost:4000/api/v1/menu/outlets/hsr-outlet-id/brands/{{brandId}}/stop
+Content-Type: application/json
+X-Organization-Id: bowlful-org-id
+
+{
+  "stoppedForDate": "2026-12-21"
+}
+
+### Assign menu item to outlet with custom price override (paise)
+POST http://localhost:4000/api/v1/menu/items/{{menuItemId}}/outlets/hsr-outlet-id
+Content-Type: application/json
+X-Organization-Id: bowlful-org-id
+
+{
+  "price": 25000,
+  "isAvailable": true
+}
