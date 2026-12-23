@@ -1,7 +1,9 @@
 import "dotenv/config";
 import express, { Request, Response } from "express";
 import { prisma } from "./lib/prisma";
+import { errorHandler } from "./lib/error-handler";
 import { getOutletMenu, menuRoutes } from "./modules/menu";
+import { kitchenRoutes, orderRoutes } from "./modules/orders/orders.routes";
 
 const app = express();
 
@@ -43,5 +45,12 @@ app.get("/api/v1/outlets/:outletId/menu", getOutletMenu);
 
 // Menu management routes
 app.use("/api/v1/menu", menuRoutes);
+
+// Orders and kitchen tickets (Annexure A.3)
+app.use("/api/v1/orders", orderRoutes);
+app.use("/api/v1/kitchen", kitchenRoutes);
+
+// Must stay last: turns thrown errors into JSON
+app.use(errorHandler);
 
 export default app;

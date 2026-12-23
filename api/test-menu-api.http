@@ -65,8 +65,7 @@ Content-Type: application/json
 X-Organization-Id: bowlful-org-id
 
 {
-  "soldOut": true,
-  "changedBy": "hsr-shift-lead"
+  "soldOut": true
 }
 
 ### Stop a brand for today at HSR only (R2)

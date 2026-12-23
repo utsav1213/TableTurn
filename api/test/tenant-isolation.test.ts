@@ -15,6 +15,7 @@ const orgBId = `test-org-b-${runId}`;
 const hsrAId = `test-hsr-a-${runId}`;
 const wfAId = `test-wf-a-${runId}`;
 const outBId = `test-out-b-${runId}`;
+const leadId = `test-lead-${runId}`;
 
 const menuService = new MenuService(prisma);
 
@@ -42,6 +43,7 @@ async function cleanupTestOrgs() {
   await prisma.basePreparation.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.station.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.brand.deleteMany({ where: { organizationId: { in: orgIds } } });
+  await prisma.user.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.outlet.deleteMany({ where: { organizationId: { in: orgIds } } });
   await prisma.organization.deleteMany({ where: { id: { in: orgIds } } });
 }
@@ -63,6 +65,13 @@ before(async () => {
       { id: wfAId, organizationId: orgAId, name: 'Whitefield Test' },
       { id: outBId, organizationId: orgBId, name: 'Other Co Outlet' },
     ],
+  });
+
+  await prisma.user.create({
+    data: {
+      id: leadId, organizationId: orgAId, name: 'Lead', loginId: leadId, passwordHash: '!',
+      role: 'SHIFT_LEAD', outletId: hsrAId,
+    },
   });
 
   const bowlfulA = await menuService.createBrand(orgAId, { name: 'Bowlful', code: 'BO', color: '#FF6B35' });
@@ -312,7 +321,7 @@ describe('tenant isolation, business rules, and Annexure A endpoints', () => {
   });
 
   it('marks base sold out per kitchen (R21, R22, D-004) without affecting the other kitchen', async () => {
-    const result = await menuService.setOutletBaseSoldOut(orgAId, hsrAId, gravyId, true, 'lead-1');
+    const result = await menuService.setOutletBaseSoldOut(orgAId, hsrAId, gravyId, true, leadId);
     assert.equal(result.appItemsToUpdate.length, 2);
 
     const hsrMenu = await menuService.getOutletMenu(hsrAId);
@@ -329,7 +338,7 @@ describe('tenant isolation, business rules, and Annexure A endpoints', () => {
     );
 
     // Restore gravy at HSR
-    await menuService.setOutletBaseSoldOut(orgAId, hsrAId, gravyId, false, 'lead-1');
+    await menuService.setOutletBaseSoldOut(orgAId, hsrAId, gravyId, false, leadId);
   });
 
   it('stops a brand for today at one kitchen only (R2)', async () => {

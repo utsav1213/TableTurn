@@ -54,7 +54,6 @@ export const assignMenuItemToOutletSchema = z.object({
 
 export const setOutletBaseSoldOutSchema = z.object({
   soldOut: z.boolean(),
-  changedBy: z.string().trim().min(1).max(100).nullable().optional(),
 });
 
 export const setOutletBrandStoppedSchema = z.object({

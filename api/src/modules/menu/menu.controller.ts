@@ -169,7 +169,7 @@ export const setOutletBaseSoldOut = async (req: Request, res: Response) => {
       outletId,
       basePrepId,
       dto.soldOut,
-      dto.changedBy
+      (res.locals as { auth?: { userId?: string } }).auth?.userId // from the login, never from the request
     );
 
     return res.json({ success: true, data: result });

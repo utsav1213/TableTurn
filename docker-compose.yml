@@ -43,6 +43,7 @@ services:
       PORT: 4000
       DATABASE_URL: postgresql://tableturn:tableturn_dev_password@postgres:5432/tableturn?schema=public
       REDIS_URL: redis://redis:6379
+      JWT_SECRET: local-development-only-secret-do-not-use-live
     ports:
       - "4000:4000"
     depends_on:

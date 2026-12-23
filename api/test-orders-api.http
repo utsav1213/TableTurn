@@ -1,0 +1,33 @@
+### Start: npm run dev
+### Then: npm run seed:slice   (prints outletId, brandId and dishId)
+###       npm run dev:token    (prints a Curry screen token, valid for 15 minutes)
+@base = http://localhost:4000/api/v1
+@outletId = hsr-outlet-id
+@brandId = PASTE_BRAND_ID
+@dishId = PASTE_DISH_ID
+@staffToken = PASTE_STAFF_TOKEN
+
+### 1. Guest places an order
+# @name order
+POST {{base}}/orders
+Content-Type: application/json
+
+{
+  "outletId": "{{outletId}}",
+  "brandId": "{{brandId}}",
+  "source": "WEBSITE",
+  "lines": [{ "dishId": "{{dishId}}", "quantity": 2 }]
+}
+
+### 2. Guest opens the order
+GET {{base}}/orders/{{order.response.body.data.id}}
+X-Order-Token: {{order.response.body.data.orderToken}}
+
+### 3. Curry screen: open tickets
+# @name tickets
+GET {{base}}/kitchen/tickets?station=CURRY
+Authorization: Bearer {{staffToken}}
+
+### 4. Cook marks the first ticket ready
+POST {{base}}/kitchen/tickets/{{tickets.response.body.data[0].id}}/ready
+Authorization: Bearer {{staffToken}}
