@@ -1,0 +1,52 @@
+.samples {
+  text-align: left;
+  padding: 24px;
+  color: var(--text-h);
+}
+.samples h1 { font-size: 32px; letter-spacing: -0.5px; margin: 0 0 20px; }
+.samples h2 { margin-top: 28px; }
+.samples h3 { font-size: 17px; margin: 28px 0 8px; }
+.samples .hint { color: var(--text); font-size: 15px; margin-bottom: 10px; }
+.samples .error { color: light-dark(#b3261e, #ff9a92); }
+.samples .ok { color: light-dark(#1b6e3a, #7ddb9d); }
+.samples > .error { margin-top: 16px; }
+
+.samples label { font-weight: 600; }
+.samples .token-row { display: flex; gap: 8px; max-width: 560px; }
+.samples input { flex: 1; min-width: 0; }
+.samples input,
+.samples button {
+  font: inherit;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+}
+.samples button { cursor: pointer; }
+.samples button:disabled { cursor: default; opacity: 0.6; }
+.samples button:hover:enabled { border-color: currentColor; }
+.samples :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.samples nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.samples nav button { text-align: left; }
+.samples nav button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-bg); }
+.samples nav small { display: block; color: var(--text); }
+
+.samples table { width: 100%; border-collapse: collapse; font-size: 16px; }
+.samples th,
+.samples td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.samples th { font-weight: 600; color: var(--text); overflow-wrap: normal; }
+.samples td code { padding: 0; background: none; font-size: 14px; }
+.samples .mismatch { background: light-dark(#fdecea, #40201e); }
+
+.samples dl { display: flex; flex-wrap: wrap; gap: 12px 40px; margin: 0; }
+.samples dt { color: var(--text); font-size: 15px; }
+.samples dd { margin: 0; }
+.samples ul { margin: 0; padding-left: 20px; }
+
+@media (max-width: 600px) {
+  .samples { padding: 16px; }
+  .samples table { font-size: 14px; }
+  .samples td code { font-size: 12px; }
+}

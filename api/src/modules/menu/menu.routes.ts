@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { requireRole, type StaffAuth } from '../../lib/auth';
+import { prisma } from '../../lib/prisma';
 import {
   assignMenuItemToOutlet,
   createBasePrep,
@@ -17,8 +19,16 @@ import {
   setOutletBrandStopped,
   updateBasePrepVeg,
 } from './menu.controller';
+import { getSampleItems } from './menu.samples';
 
 const router = Router();
+
+// The three sample items, compared with the client's file
+router.get('/samples', requireRole('ADMINISTRATOR', 'HEAD_CHEF'), async (_req, res) => {
+  const { organizationId } = res.locals.auth as StaffAuth;
+  const items = await getSampleItems(prisma, organizationId);
+  res.json({ success: true, data: items, count: items.length });
+});
 
 // Menu Items
 router.get('/items', getMenuItems);
