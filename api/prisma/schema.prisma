@@ -1,7 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
 
 generator client {
   provider = "prisma-client"
@@ -11,9 +7,73 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
-model Organization {
+
+enum StaffRole {
+  ADMINISTRATOR
+  HEAD_CHEF
+  SHIFT_LEAD
+  STATION
+  ORDER_DESK
+  PACKER
+  VIEWER
+}
+
+model Company {
   id        String   @id @default(uuid())
   name      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  outlets Outlet[]
+  staff   Staff[]
+
+  @@map("Organization")
+}
+
+model Outlet {
+  id        String @id @default(uuid())
+  companyId String
+  name      String
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  stations Station[]
+  staff    Staff[]
+
+  @@unique([companyId, id])
+  @@unique([companyId, name])
+}
+
+model Station {
+  id        String @id @default(uuid())
+  companyId String
+  outletId  String
+  name      String
+
+  outlet Outlet  @relation(fields: [companyId, outletId], references: [companyId, id], onDelete: Restrict)
+  staff  Staff[]
+
+  @@unique([companyId, outletId, id])
+  @@unique([companyId, outletId, name])
+}
+
+model Staff {
+  id           String    @id @default(uuid())
+  companyId    String
+  name         String
+  loginId      String
+  passwordHash String
+  role         StaffRole
+  outletId     String?
+  allOutlets   Boolean   @default(false)
+  stationId    String?
+  active       Boolean   @default(true)
+
+  company Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  outlet  Outlet?  @relation(fields: [companyId, outletId], references: [companyId, id], onDelete: Restrict)
+  station Station? @relation(fields: [companyId, outletId, stationId], references: [companyId, outletId, id], onDelete: Restrict)
+
+  @@unique([companyId, loginId])
+  @@index([companyId, outletId])
+  @@index([companyId, stationId])
+  @@map("User")
 }
