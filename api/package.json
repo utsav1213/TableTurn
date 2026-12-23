@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "tsx --test test/tenant-isolation.test.ts",
     "dev": "tsx watch src/server.ts",
     "postinstall": "prisma generate --config prisma7.config.ts",
     "build": "prisma generate --config prisma7.config.ts && tsc",
